@@ -6,16 +6,14 @@ import { Journal } from './pages/Journal'
 import { Feed } from './pages/Feed'
 import { Settings } from './pages/Settings'
 import { Today } from './pages/Today'
-import { Tracker } from './pages/Tracker'
 
-export type Tab = 'today' | 'tracker' | 'finance' | 'feed' | 'books' | 'journal' | 'settings'
+export type Tab = 'today' | 'finance' | 'feed' | 'books' | 'journal' | 'settings'
 
 // Ayarlar ve Günlük menüde yok; Bugün sayfasından açılır.
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'today', label: 'Bugün', icon: '☀️' },
-  { key: 'tracker', label: 'Tracker', icon: '📈' },
   { key: 'finance', label: 'Mali', icon: '💰' },
-  { key: 'feed', label: 'Akış', icon: '📰' },
+  { key: 'feed', label: 'SAP', icon: '🧩' },
   { key: 'books', label: 'Kitaplar', icon: '📚' },
 ]
 const ALL_TABS: Tab[] = [...TABS.map((t) => t.key), 'journal', 'settings']
@@ -44,7 +42,6 @@ export function App() {
     <>
       <main className="app" key={tab}>
         {tab === 'today' && <Today go={go} />}
-        {tab === 'tracker' && <Tracker />}
         {tab === 'finance' && <Finance />}
         {tab === 'feed' && <Feed />}
         {tab === 'books' && <Books />}

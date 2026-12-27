@@ -1,27 +1,15 @@
 import { useState } from 'react'
 import { JournalBody } from '../components/JournalCard'
 import { JournalSheet, journalId } from '../components/JournalSheet'
-import { LogSheet } from '../components/LogSheet'
-import { formatLongDate, formatMinutes, parseISODate, todayISO } from '../lib/dates'
-import { minutesBy, streak, thisWeekRange } from '../lib/stats'
+import { formatLongDate, todayISO } from '../lib/dates'
 import { live, useData } from '../lib/store'
-import type { LogEntry } from '../lib/types'
 import type { Tab } from '../App'
 
 export function Today({ go }: { go: (t: Tab) => void }) {
   const data = useData()
   const today = todayISO()
-  const activities = live(data.activities)
-  const logs = live(data.logs)
-  const actById = new Map(data.activities.map((a) => [a.id, a]))
-  const todayLogs = logs.filter((l) => l.date === today)
-  const plan = data.program.find((p) => p.weekday === parseISODate(today).getDay())
-  const liveIds = new Set(activities.map((a) => a.id))
-  const planItems = (plan?.items ?? []).filter((i) => liveIds.has(i.activityId))
-  const [ws, we] = thisWeekRange(today)
   const reading = live(data.books).filter((b) => b.status === 'okunuyor')
 
-  const [sheet, setSheet] = useState<{ activityId?: string; entry?: LogEntry } | null>(null)
   const [journalDate, setJournalDate] = useState<string | null>(null)
   const journal = live(data.journal)
   const todayNote = journal.find((j) => j.id === journalId(today))
@@ -38,24 +26,6 @@ export function Today({ go }: { go: (t: Tab) => void }) {
         </button>
       </div>
       <h1 style={{ textTransform: 'capitalize' }}>{formatLongDate(today)}</h1>
-
-      <div className="stats" style={{ marginTop: 16 }}>
-        <div className="card stat">
-          <span className="muted small">Bugün</span>
-          <span className="num">{minutesBy(todayLogs, data.activities, today, today)}</span>
-          <span className="muted small">dakika</span>
-        </div>
-        <div className="card stat">
-          <span className="muted small">Bu hafta spor</span>
-          <span className="num">{minutesBy(logs, data.activities, ws, we, 'spor')}</span>
-          <span className="muted small">dakika</span>
-        </div>
-        <div className="card stat">
-          <span className="muted small">Seri</span>
-          <span className="num">{streak(logs, today)}</span>
-          <span className="muted small">gün</span>
-        </div>
-      </div>
 
       <div className="row between" style={{ marginTop: 24, marginBottom: 10 }}>
         <h2 style={{ margin: 0 }}>Günün notu</h2>
@@ -85,58 +55,6 @@ export function Today({ go }: { go: (t: Tab) => void }) {
         </button>
       ))}
 
-      <h2>Bugünün programı</h2>
-      {planItems.length === 0 ? (
-        <div className="card muted">
-          Bugün için program yok.{' '}
-          <button className="btn ghost" onClick={() => go('tracker')}>
-            Program oluştur →
-          </button>
-        </div>
-      ) : (
-        <div className="list">
-          {planItems.map((item, i) => {
-            const a = actById.get(item.activityId)!
-            const done = todayLogs.some((l) => l.activityId === item.activityId)
-            return (
-              <button key={i} className="list-item" onClick={() => setSheet({ activityId: item.activityId })}>
-                <span className={`check ${done ? 'done' : ''}`}>✓</span>
-                <span className="grow">
-                  <div style={{ fontWeight: 600 }}>{a.name}</div>
-                  {item.target && <div className="muted small">Hedef: {item.target}</div>}
-                </span>
-                <i className={`dot ${a.category}`} />
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      <h2>Bugünün kayıtları</h2>
-      {todayLogs.length === 0 ? (
-        <div className="muted small">Henüz kayıt yok. Sağ alttaki + ile ekle.</div>
-      ) : (
-        <div className="list">
-          {todayLogs.map((l) => {
-            const a = actById.get(l.activityId)
-            return (
-              <button key={l.id} className="list-item" onClick={() => setSheet({ entry: l })}>
-                <i className={`dot ${a?.category ?? ''}`} />
-                <span className="grow">
-                  <div style={{ fontWeight: 600 }}>{a?.name ?? 'Silinmiş aktivite'}</div>
-                  {l.note && <div className="muted small">{l.note}</div>}
-                </span>
-                <span className="muted small">
-                  {[l.minutes ? formatMinutes(l.minutes) : null, l.amount && a?.unit ? `${l.amount} ${a.unit}` : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
       {reading.length > 0 && (
         <>
           <h2>Okuduğun</h2>
@@ -154,11 +72,7 @@ export function Today({ go }: { go: (t: Tab) => void }) {
         </>
       )}
 
-      <button className="fab" onClick={() => setSheet({})} aria-label="Kayıt ekle">
-        +
-      </button>
       {journalDate && <JournalSheet key={journalDate} date={journalDate} onClose={() => setJournalDate(null)} />}
-      {sheet && <LogSheet {...sheet} date={today} onClose={() => setSheet(null)} />}
     </>
   )
 }

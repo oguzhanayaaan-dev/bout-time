@@ -42,6 +42,7 @@ export interface Book extends BaseRecord {
   coverUrl?: string
   olKey?: string // Open Library anahtarı
   pageCount?: number
+  genres?: string[] // türler (kullanıcının kendi listesi)
   status: BookStatus
   rating?: number // 1-5
   startedAt?: string

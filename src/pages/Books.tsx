@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from '../components/Sheet'
 import { Bars } from '../components/Bars'
+import { GenreManager, GenrePicker } from '../components/Genres'
+import { bookGenres } from '../lib/genres'
 import { formatShortDate, parseISODate, toISODate, todayISO } from '../lib/dates'
 import { live, newId, remove, upsert, useData } from '../lib/store'
 import type { Book, BookStatus, Note } from '../lib/types'
@@ -32,12 +34,18 @@ function BookList({ onOpen }: { onOpen: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const [finishing, setFinishing] = useState<Book | null>(null)
+  const [genreSel, setGenre] = useState<string | null>(null)
+  const [managing, setManaging] = useState(false)
+  const genres = bookGenres(data)
+  // Seçili tür silinir ya da adı değişirse filtre kendiliğinden kalkar
+  const genre = genreSel && genres.includes(genreSel) ? genreSel : null
   const notes = live(data.notes)
   const query = norm(q.trim())
   const count = (s: BookStatus) => books.filter((b) => b.status === s).length
 
   const shownBooks = books
-    .filter((b) => (query ? norm(`${b.title} ${b.author ?? ''}`).includes(query) : b.status === filter))
+    .filter((b) => (query ? norm(`${b.title} ${b.author ?? ''} ${(b.genres ?? []).join(' ')}`).includes(query) : b.status === filter))
+    .filter((b) => query || !genre || b.genres?.includes(genre))
     .sort((a, b) => (filter === 'bitti' && !query ? (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '') : 0))
   const bookById = new Map(books.map((b) => [b.id, b]))
   const matchedNotes = query
@@ -67,6 +75,24 @@ function BookList({ onOpen }: { onOpen: (id: string) => void }) {
           </button>
         </div>
       )}
+      {!query && filter !== 'stats' && (
+        <div className="chips" style={{ marginTop: 8 }}>
+          <button className={`chip ${!genre ? 'on' : ''}`} onClick={() => setGenre(null)}>
+            Tüm türler
+          </button>
+          {genres
+            .map((g) => [g, books.filter((b) => b.status === filter && b.genres?.includes(g)).length] as const)
+            .filter(([g, n]) => n > 0 || g === genre)
+            .map(([g, n]) => (
+              <button key={g} className={`chip ${genre === g ? 'on' : ''}`} onClick={() => setGenre(genre === g ? null : g)}>
+                {g} {n}
+              </button>
+            ))}
+          <button className="chip" onClick={() => setManaging(true)} aria-label="Türleri düzenle">
+            ✎ Türler
+          </button>
+        </div>
+      )}
 
       {filter === 'stats' && !query ? (
         <ReadingStats onOpen={onOpen} />
@@ -76,7 +102,9 @@ function BookList({ onOpen }: { onOpen: (id: string) => void }) {
             <div className="empty">
               {query
                 ? 'Eşleşen kitap yok.'
-                : filter === 'okunuyor'
+                : genre
+                  ? `Bu listede ${genre} türünde kitap yok.`
+                  : filter === 'okunuyor'
                   ? 'Şu an okuduğun kitap yok. Okunacaklar listesinden birine başla ya da + ile ekle.'
                   : filter === 'okunacak'
                     ? 'Okunacaklar listen boş. + ile ekle.'
@@ -96,6 +124,11 @@ function BookList({ onOpen }: { onOpen: (id: string) => void }) {
                   {b.author && <div className="muted small">{b.author}</div>}
                   <div className="row small muted wrap" style={{ marginTop: 4, gap: 8 }}>
                     {query && <span className="tag">{STATUS.find((s) => s.key === b.status)?.label}</span>}
+                    {b.genres?.map((g) => (
+                      <span key={g} className="tag">
+                        {g}
+                      </span>
+                    ))}
                     {b.status === 'okunuyor' && b.startedAt && <span>{formatShortDate(b.startedAt)}'den beri</span>}
                     {b.status === 'bitti' && b.finishedAt && <span>Bitti: {formatShortDate(b.finishedAt)}</span>}
                     {noteCount(b.id) > 0 && <span>{noteCount(b.id)} not</span>}
@@ -138,6 +171,7 @@ function BookList({ onOpen }: { onOpen: (id: string) => void }) {
       )}
 
       {finishing && <FinishSheet book={finishing} onClose={() => setFinishing(null)} />}
+      {managing && <GenreManager onClose={() => setManaging(false)} />}
 
       <button className="fab" onClick={() => setAdding(true)} aria-label="Kitap ekle">
         +
@@ -183,6 +217,7 @@ function AddBookSheet({ defaultStatus, onClose, onAdded }: { defaultStatus: Book
   const [title, setTitle] = useState('')
   const [author, setAuthor] = useState('')
   const [status, setStatus] = useState<BookStatus>(defaultStatus)
+  const [genres, setGenres] = useState<string[]>([])
 
   useEffect(() => {
     const term = q.trim()
@@ -218,6 +253,7 @@ function AddBookSheet({ defaultStatus, onClose, onAdded }: { defaultStatus: Book
     upsert('books', {
       id,
       ...b,
+      genres: genres.length ? genres : undefined,
       status,
       createdAt: Date.now(),
       startedAt: status === 'okunuyor' ? todayISO() : undefined,
@@ -236,6 +272,7 @@ function AddBookSheet({ defaultStatus, onClose, onAdded }: { defaultStatus: Book
             </button>
           ))}
         </div>
+        <GenrePicker value={genres} onChange={setGenres} />
         {!manual ? (
           <>
             <input autoFocus type="search" placeholder="Kitap adı veya yazar ara" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -332,6 +369,15 @@ function BookDetail({ book, onBack }: { book: Book; onBack: () => void }) {
         <div className="grow stack" style={{ gap: 4 }}>
           <h1 style={{ fontSize: 22 }}>{book.title}</h1>
           {book.author && <div className="muted">{book.author}</div>}
+          {book.genres && book.genres.length > 0 && (
+            <div className="row wrap" style={{ gap: 6 }}>
+              {book.genres.map((g) => (
+                <span key={g} className="tag">
+                  {g}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="row" style={{ gap: 2 }}>
             {[1, 2, 3, 4, 5].map((r) => (
               <button
@@ -513,6 +559,7 @@ function EditBookSheet({ book, onClose, onDeleted }: { book: Book; onClose: () =
   const [finishedAt, setFinishedAt] = useState(book.finishedAt ?? '')
   const [status, setStatus] = useState<BookStatus>(book.status)
   const [pages, setPages] = useState(book.pageCount?.toString() ?? '')
+  const [genres, setGenres] = useState<string[]>(book.genres ?? [])
   return (
     <Sheet title="Kitabı düzenle" onClose={onClose}>
       <div className="stack">
@@ -534,6 +581,7 @@ function EditBookSheet({ book, onClose, onDeleted }: { book: Book; onClose: () =
             ))}
           </div>
         </div>
+        <GenrePicker value={genres} onChange={setGenres} />
         <label className="field">
           Sayfa sayısı
           <input inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value)} />
@@ -557,6 +605,7 @@ function EditBookSheet({ book, onClose, onDeleted }: { book: Book; onClose: () =
               title: title.trim(),
               author: author.trim() || undefined,
               status,
+              genres: genres.length ? genres : undefined,
               pageCount: parseInt(pages, 10) > 0 ? parseInt(pages, 10) : undefined,
               startedAt: startedAt || (status !== 'okunacak' ? todayISO() : undefined),
               finishedAt: status === 'bitti' ? finishedAt || todayISO() : undefined,
@@ -760,6 +809,33 @@ function ReadingStats({ onOpen }: { onOpen: (id: string) => void }) {
           highlightKey={year === new Date().getFullYear() ? String(new Date().getMonth()) : undefined}
         />
       </div>
+
+      {done.some((b) => b.genres?.length) && (
+        <div className="card">
+          <h3>Türlere göre</h3>
+          {[...new Set(done.flatMap((b) => b.genres ?? []))]
+            .map((g) => [g, done.filter((b) => b.genres?.includes(g)).length] as const)
+            .sort((a, b) => b[1] - a[1])
+            .map(([g, n]) => (
+              <div key={g} className="row" style={{ padding: '3px 0' }}>
+                <span style={{ width: 120 }} className="small">
+                  {g}
+                </span>
+                <span className="grow" style={{ height: 8, background: 'var(--surface-2)', borderRadius: 4, overflow: 'hidden' }}>
+                  <span style={{ display: 'block', height: '100%', width: `${(n / done.length) * 100}%`, background: 'var(--series-spor)', borderRadius: 4 }} />
+                </span>
+                <span className="small" style={{ width: 54, textAlign: 'right' }}>
+                  {n} kitap
+                </span>
+              </div>
+            ))}
+          {done.some((b) => !b.genres?.length) && (
+            <div className="muted small" style={{ marginTop: 4 }}>
+              {done.filter((b) => !b.genres?.length).length} kitabın türü girilmemiş.
+            </div>
+          )}
+        </div>
+      )}
 
       <h2 style={{ marginBottom: 0 }}>{year} yılında okuduklarım</h2>
       {done.length === 0 && <div className="empty">Bu yıl bitirilen kitap yok.</div>}

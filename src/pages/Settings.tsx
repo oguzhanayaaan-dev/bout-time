@@ -153,7 +153,7 @@ export function Settings({ go }: { go: (t: Tab) => void }) {
       </div>
 
       <h2>Bildirimler</h2>
-      <div className="card muted small">Hatırlatma bildirimleri Faz 2'de eklenecek. Saatleri şimdiden Tracker › Program'dan ayarlayabilirsin.</div>
+      <div className="card muted small">Bildirimler ileride eklenecek.</div>
 
       <p className="muted small" style={{ textAlign: 'center', marginTop: 28 }}>
         'Bout Time v{__APP_VERSION__}
