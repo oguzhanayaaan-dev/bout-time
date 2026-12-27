@@ -69,7 +69,7 @@ export interface Expense extends BaseRecord {
   name: string
   amount: number // toplam tutar (taksitliyse tüm taksitlerin toplamı)
   category: string
-  method: PayMethod
+  method?: PayMethod
   installments?: number // kartla ödemede taksit sayısı (1 = tek çekim)
 }
 
