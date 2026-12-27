@@ -136,35 +136,6 @@ export interface JournalEntry extends BaseRecord {
   text: string // notum
 }
 
-// ---------- SAP ----------
-
-/** Bir SAP yazısıyla ilgili kişisel durum: id = `sap-<yazı id>`. Kaydedilenler yazı akıştan düşse de kalsın diye özetiyle saklanır. */
-export interface SapState extends BaseRecord {
-  itemId: string
-  read?: boolean
-  saved?: boolean
-  savedAt?: number
-  title?: string
-  link?: string
-  source?: string
-  date?: string
-  summary?: string
-}
-
-export type LearnTrack = 'fiori' | 'is' | 'ariba'
-export type LearnStatus = 'yok' | 'devam' | 'bitti'
-
-/** Öğrenme planındaki bir konu */
-export interface LearnItem extends BaseRecord {
-  track: LearnTrack
-  title: string
-  order: number
-  status: LearnStatus
-  note?: string
-  link?: string
-  doneAt?: string
-}
-
 /** Uygulama ayarları gibi tekil değerler: id = anahtar */
 export interface Pref extends BaseRecord {
   value: unknown
@@ -183,8 +154,6 @@ export interface Collections {
   recurring: Recurring[]
   balances: BalanceAnchor[]
   journal: JournalEntry[]
-  sapState: SapState[]
-  learning: LearnItem[]
   prefs: Pref[]
 }
 
@@ -195,4 +164,4 @@ export interface AppData extends Collections {
   schema: 1
 }
 
-export const COLLECTION_KEYS: CollectionKey[] = ['activities', 'logs', 'program', 'books', 'notes', 'expenses', 'cards', 'cardMonths', 'incomes', 'recurring', 'balances', 'journal', 'sapState', 'learning', 'prefs']
+export const COLLECTION_KEYS: CollectionKey[] = ['activities', 'logs', 'program', 'books', 'notes', 'expenses', 'cards', 'cardMonths', 'incomes', 'recurring', 'balances', 'journal', 'prefs']
