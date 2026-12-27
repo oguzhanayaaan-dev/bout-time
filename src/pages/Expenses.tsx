@@ -106,7 +106,7 @@ function MonthView({ ym, setYm, onItem }: { ym: string; setYm: (m: string) => vo
       </div>
 
       <div className="card" style={{ marginBottom: 12 }}>
-        <div className="muted small">Bu ayın toplam gideri</div>
+        <div className="muted small">{ym > currentYM() ? 'Bu ay için planlanan gider' : 'Bu ayın toplam gideri'}</div>
         <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em' }}>{money0(total)}</div>
         <div className="muted small">
           {recTotal > 0 && `${money0(recTotal)} her ay olanlar · ${money0(total - recTotal)} diğer`}
@@ -160,6 +160,8 @@ function YearView({ year, setYear, onItem }: { year: number; setYear: (y: number
   const avg = active.length ? total / active.length : 0
   const cur = currentYM()
   const cats = byCategory(items)
+  const hasFuture = perMonth.some((m) => m.ym > cur && m.items.length > 0)
+  const soFar = sum(perMonth.filter((m) => m.ym <= cur).flatMap((m) => m.items))
 
   return (
     <>
@@ -175,8 +177,9 @@ function YearView({ year, setYear, onItem }: { year: number; setYear: (y: number
 
       <div className="stats" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: 12 }}>
         <div className="card stat">
-          <span className="muted small">Yıllık toplam</span>
+          <span className="muted small">{hasFuture ? 'Yıl sonu (planlanan dahil)' : 'Yıllık toplam'}</span>
           <span className="num">{money0(total)}</span>
+          {hasFuture && <span className="muted small">Şimdiye kadar {money0(soFar)}</span>}
         </div>
         <div className="card stat">
           <span className="muted small">Aylık ortalama</span>
@@ -348,7 +351,12 @@ function RecurringView({ onEdit }: { onEdit: (r: Recurring) => void }) {
   const active = all.filter(isActive).sort((a, b) => b.amount - a.amount)
   const later = all.filter((r) => r.startMonth && r.startMonth > cur)
   const ended = all.filter((r) => r.endMonth && r.endMonth < cur)
-  const monthly = sum(active)
+  // Bu ay hiçbiri işlemiyorsa en yakın başlangıç ayını göster
+  const ref = active.length || !later.length ? cur : later.map((r) => r.startMonth!).sort()[0]
+  const refItems = monthItems(data, ref).filter((i) => i.kind === 'rec')
+  const monthly = sum(refItems)
+  const refYear = ref.slice(0, 4)
+  const yearTotal = sum(MONTHS.flatMap((_, i) => monthItems(data, `${refYear}-${String(i + 1).padStart(2, '0')}`).filter((x) => x.kind === 'rec')))
 
   const row = (r: Recurring) => (
     <button key={r.id} className="list-item" onClick={() => onEdit(r)}>
@@ -367,9 +375,11 @@ function RecurringView({ onEdit }: { onEdit: (r: Recurring) => void }) {
   return (
     <>
       <div className="card" style={{ marginBottom: 12 }}>
-        <div className="muted small">Her ay ödediklerin</div>
+        <div className="muted small">{ref === cur ? 'Bu ay ödediklerin' : `Aylık tutar · ${monthLabel(ref)} itibarıyla`}</div>
         <div style={{ fontSize: 28, fontWeight: 700 }}>{money0(monthly)}</div>
-        <div className="muted small">Yılda {money0(monthly * 12)}</div>
+        <div className="muted small">
+          {refYear} yılı toplamı {money0(yearTotal)}
+        </div>
       </div>
       {all.length === 0 && <div className="empty">Kira, aidat, abonelikler gibi her ay tekrarlayan giderleri buraya ekle. Her ay kendiliğinden yazılır.</div>}
       <div className="list">{active.map(row)}</div>

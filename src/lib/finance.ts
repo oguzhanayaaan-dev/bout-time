@@ -71,19 +71,17 @@ export interface SpendItem {
   refId: string
 }
 
-/** Bir ayın giderleri. Düzenli giderler bu aya kadar (dahil) sayılır; gelecek aylar boş kalır. */
+/** Bir ayın giderleri. Gelecek aylarda düzenli giderler planlanan olarak yer alır. */
 export function monthItems(data: AppData, ym: string): SpendItem[] {
   const out: SpendItem[] = []
   for (const e of live(data.expenses)) {
     if (ymOf(e.date) === ym) out.push({ date: e.date, name: e.name, amount: e.amount, category: e.category, kind: 'exp', refId: e.id })
   }
-  if (ym <= currentYM()) {
-    for (const r of live(data.recurring)) {
-      if (r.kind === 'gelir') continue
-      if (r.startMonth && ym < r.startMonth) continue
-      if (r.endMonth && ym > r.endMonth) continue
-      out.push({ date: dateInMonth(ym, r.day), name: r.name, amount: r.amount, category: r.category ?? 'Diğer', kind: 'rec', refId: r.id })
-    }
+  for (const r of live(data.recurring)) {
+    if (r.kind === 'gelir') continue
+    if (r.startMonth && ym < r.startMonth) continue
+    if (r.endMonth && ym > r.endMonth) continue
+    out.push({ date: dateInMonth(ym, r.day), name: r.name, amount: r.amount, category: r.category ?? 'Diğer', kind: 'rec', refId: r.id })
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 }
