@@ -1,4 +1,5 @@
 import type { AppData } from './types'
+import { LEARNING_SEED } from './learning'
 
 // updatedAt: 1 — GitHub'da daha yeni bir kopya varsa her zaman o kazanır.
 export function seedData(): AppData {
@@ -31,6 +32,8 @@ export function seedData(): AppData {
     recurring: [],
     balances: [],
     journal: [],
+    sapState: [],
+    learning: LEARNING_SEED.map((x) => ({ ...x, status: 'yok' as const, updatedAt: 1 })),
     prefs: [],
   }
 }

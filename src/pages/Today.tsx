@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { JournalBody } from '../components/JournalCard'
 import { JournalSheet, journalId } from '../components/JournalSheet'
-import { formatLongDate, todayISO } from '../lib/dates'
+import { addDays, formatLongDate, toISODate, todayISO } from '../lib/dates'
+import { refreshSap, useSap } from '../lib/sap'
 import { live, useData } from '../lib/store'
 import type { Tab } from '../App'
 
@@ -16,6 +17,16 @@ export function Today({ go }: { go: (t: Tab) => void }) {
   const pastYears = journal
     .filter((j) => j.date.slice(5) === today.slice(5) && j.date < today)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
+
+  // SAP: son 2 günün okunmamış yazıları
+  const sap = useSap()
+  useEffect(() => {
+    void refreshSap()
+  }, [])
+  const readIds = new Set(live(data.sapState).filter((s) => s.read).map((s) => s.itemId))
+  const yesterday = addDays(today, -1)
+  const fresh = (sap.feed?.items ?? []).filter((i) => !readIds.has(i.id) && toISODate(new Date(i.date)) >= yesterday)
+  const topSap = [...fresh].sort((a, b) => b.score - a.score || (a.date < b.date ? 1 : -1))[0]
 
   return (
     <>
@@ -54,6 +65,22 @@ export function Today({ go }: { go: (t: Tab) => void }) {
           <JournalBody entry={j} clamp={3} />
         </button>
       ))}
+
+      {sap.feed && (
+        <>
+          <h2>SAP · bu sabah</h2>
+          <button className="card row" style={{ width: '100%', cursor: 'pointer', textAlign: 'left', color: 'inherit', font: 'inherit' }} onClick={() => go('feed')}>
+            <span style={{ fontSize: 22 }}>🧩</span>
+            <span className="grow">
+              <div style={{ fontWeight: 600 }}>{fresh.length ? `${fresh.length} yeni yazı` : 'Yeni yazı yok'}</div>
+              <div className="muted small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {topSap ? topSap.title : 'Öğrenme planına göz at'}
+              </div>
+            </span>
+            <span className="muted">›</span>
+          </button>
+        </>
+      )}
 
       {reading.length > 0 && (
         <>

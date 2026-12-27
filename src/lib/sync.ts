@@ -61,6 +61,11 @@ export async function initSync() {
   if (config) scheduleSync(300)
 }
 
+/** Ayar, uygulama açılışında henüz yüklenmemiş olabilir: o durumda doğrudan cihazdan oku */
+export async function getSyncConfig(): Promise<SyncConfig | null> {
+  return status.config ?? (await get<SyncConfig>(CFG_KEY)) ?? null
+}
+
 export async function saveConfig(config: SyncConfig | null) {
   await set(CFG_KEY, config)
   setStatus({ config, state: config ? 'idle' : 'off', error: undefined })
