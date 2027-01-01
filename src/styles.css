@@ -245,3 +245,8 @@ table.data th:first-child, table.data td:first-child { text-align: left; }
 .bar-track > div { height: 100%; background: var(--series-calisma); border-radius: 3px; }
 .data tr.tot td { font-weight: 700; border-top: 1px solid var(--border); }
 div.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+
+.due { text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.stmt > .row { padding: 4px 0; }
+.stmt .ek { width: 100%; border: none; background: none; padding: 4px 0; cursor: pointer; color: var(--accent); font: inherit; }
+.stmt .stmt-total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; font-weight: 700; }

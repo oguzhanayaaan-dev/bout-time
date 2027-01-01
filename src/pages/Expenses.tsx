@@ -8,6 +8,7 @@ import {
   MONTHS_SHORT,
   addMonths,
   byCategory,
+  cardMonthId,
   categories,
   currentYM,
   money,
@@ -16,13 +17,17 @@ import {
   monthItems,
   monthLabel,
   parseMoney,
+  payMonth,
+  statement,
+  statementsDue,
   sum,
   type SpendItem,
+  type Statement,
 } from '../lib/finance'
 import { getData, live, newId, remove, upsert, useData } from '../lib/store'
-import type { Expense, Recurring } from '../lib/types'
+import type { Card, Expense, Recurring } from '../lib/types'
 
-type View = 'ay' | 'yil' | 'duzenli'
+type View = 'ay' | 'yil' | 'kart' | 'duzenli'
 type Editing = { kind: 'exp'; item?: Expense } | { kind: 'rec'; item?: Recurring } | null
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
@@ -33,11 +38,16 @@ export function Expenses() {
   const [ym, setYm] = useState(currentYM())
   const [editing, setEditing] = useState<Editing>(null)
   const [cats, setCats] = useState(false)
+  const [extra, setExtra] = useState<{ card: Card; month: string } | null>(null)
 
   // Listeden bir kaleme dokununca kendi kaydını aç
   const openItem = (it: SpendItem) => {
     const d = getData()
-    if (it.kind === 'exp') setEditing({ kind: 'exp', item: live(d.expenses).find((e) => e.id === it.refId) })
+    if (it.kind === 'ek') {
+      const cm = live(d.cardMonths).find((c) => c.id === it.refId)
+      const card = d.cards.find((c) => c.id === cm?.cardId)
+      if (cm && card) setExtra({ card, month: cm.month })
+    } else if (it.kind === 'exp') setEditing({ kind: 'exp', item: live(d.expenses).find((e) => e.id === it.refId) })
     else setEditing({ kind: 'rec', item: live(d.recurring).find((r) => r.id === it.refId) })
   }
 
@@ -54,7 +64,8 @@ export function Expenses() {
           [
             ['ay', 'Aylık'],
             ['yil', 'Yıllık'],
-            ['duzenli', 'Her ay olanlar'],
+            ['kart', 'Kartlar'],
+            ['duzenli', 'Her ay'],
           ] as const
         ).map(([k, l]) => (
           <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>
@@ -62,8 +73,19 @@ export function Expenses() {
           </button>
         ))}
       </div>
-      {view === 'ay' && <MonthView ym={ym} setYm={setYm} onItem={openItem} />}
+      {view === 'ay' && (
+        <MonthView
+          ym={ym}
+          setYm={setYm}
+          onItem={openItem}
+          onCards={(m) => {
+            setYm(m)
+            setView('kart')
+          }}
+        />
+      )}
       {view === 'yil' && <YearView year={Number(ym.slice(0, 4))} setYear={(y) => setYm(`${y}${ym.slice(4)}`)} onItem={openItem} />}
+      {view === 'kart' && <CardsView ym={ym} setYm={setYm} onItem={openItem} onExtra={(s) => setExtra({ card: s.card, month: s.month })} />}
       {view === 'duzenli' && <RecurringView onEdit={(r) => setEditing({ kind: 'rec', item: r })} />}
 
       <button className="fab" aria-label="Gider ekle" onClick={() => setEditing({ kind: view === 'duzenli' ? 'rec' : 'exp' })}>
@@ -76,34 +98,52 @@ export function Expenses() {
           onClose={() => setEditing(null)}
         />
       )}
+      {extra && <ExtraSheet card={extra.card} month={extra.month} onClose={() => setExtra(null)} />}
       {cats && <CategoriesSheet onClose={() => setCats(false)} />}
     </>
   )
 }
 
+function MonthNav({ ym, setYm }: { ym: string; setYm: (m: string) => void }) {
+  return (
+    <div className="row between" style={{ marginBottom: 12 }}>
+      <button className="icon-btn" aria-label="Önceki ay" onClick={() => setYm(addMonths(ym, -1))}>
+        ‹
+      </button>
+      <button className="btn ghost" onClick={() => setYm(currentYM())} style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+        {monthLabel(ym)}
+      </button>
+      <button className="icon-btn" aria-label="Sonraki ay" onClick={() => setYm(addMonths(ym, 1))}>
+        ›
+      </button>
+    </div>
+  )
+}
+
 // ---------- Aylık ----------
 
-function MonthView({ ym, setYm, onItem }: { ym: string; setYm: (m: string) => void; onItem: (it: SpendItem) => void }) {
+function MonthView({
+  ym,
+  setYm,
+  onItem,
+  onCards,
+}: {
+  ym: string
+  setYm: (m: string) => void
+  onItem: (it: SpendItem) => void
+  onCards: (ym: string) => void
+}) {
   const data = useData()
   const items = monthItems(data, ym)
   const total = sum(items)
   const prev = sum(monthItems(data, addMonths(ym, -1)))
   const recTotal = sum(items.filter((i) => i.kind === 'rec'))
+  const hasCards = live(data.cards).length > 0
   const diff = prev > 0 ? Math.round(((total - prev) / prev) * 100) : null
 
   return (
     <>
-      <div className="row between" style={{ marginBottom: 12 }}>
-        <button className="icon-btn" aria-label="Önceki ay" onClick={() => setYm(addMonths(ym, -1))}>
-          ‹
-        </button>
-        <button className="btn ghost" onClick={() => setYm(currentYM())} style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-          {monthLabel(ym)}
-        </button>
-        <button className="icon-btn" aria-label="Sonraki ay" onClick={() => setYm(addMonths(ym, 1))}>
-          ›
-        </button>
-      </div>
+      <MonthNav ym={ym} setYm={setYm} />
 
       <div className="card" style={{ marginBottom: 12 }}>
         <div className="muted small">{ym > currentYM() ? 'Bu ay için planlanan gider' : 'Bu ayın toplam gideri'}</div>
@@ -113,6 +153,17 @@ function MonthView({ ym, setYm, onItem }: { ym: string; setYm: (m: string) => vo
           {diff !== null && `${recTotal > 0 ? ' · ' : ''}geçen aya göre ${diff > 0 ? '+' : diff < 0 ? '−' : ''}%${Math.abs(diff)}`}
         </div>
       </div>
+
+      {hasCards && (
+        <div className="stats" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: 12 }}>
+          {[ym, addMonths(ym, 1)].map((m) => (
+            <button key={m} className="card stat due" onClick={() => onCards(m)}>
+              <span className="muted small">💳 {MONTHS[Number(m.slice(5)) - 1]} ayında ödenecek</span>
+              <span style={{ fontSize: 20, fontWeight: 700 }}>{money0(sum(statementsDue(data, m).map((s) => ({ amount: s.total }))))}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="empty">
@@ -135,6 +186,8 @@ function MonthView({ ym, setYm, onItem }: { ym: string; setYm: (m: string) => vo
                   </div>
                   <div className="muted small">
                     {formatShortDate(it.date)} · {it.category}
+                    {it.sub ? ` · ${it.sub}` : ''}
+                    {it.kind !== 'ek' && cardName(data, it.method) ? ` · 💳 ${cardName(data, it.method)}` : ''}
                   </div>
                 </span>
                 <span style={{ fontWeight: 600 }}>{money(it.amount)}</span>
@@ -273,7 +326,7 @@ function CategoryList({ items, onItem, yearly }: { items: SpendItem[]; onItem: (
         const isOpen = open === c.name
         const groups = new Map<string, { label: string; items: SpendItem[]; total: number; rec: boolean }>()
         for (const it of c.items) {
-          const key = it.kind === 'rec' ? `rec:${it.refId}` : `exp:${it.name.trim().toLocaleLowerCase('tr-TR')}`
+          const key = it.kind === 'rec' ? `rec:${it.refId}` : it.kind === 'ek' ? `ek:${it.method}` : it.sub ? `taksit:${it.refId}` : `exp:${it.name.trim().toLocaleLowerCase('tr-TR')}`
           const g = groups.get(key) ?? { label: it.name.trim(), items: [], total: 0, rec: it.kind === 'rec' }
           g.items.push(it)
           g.total += it.amount
@@ -315,9 +368,11 @@ function CategoryList({ items, onItem, yearly }: { items: SpendItem[]; onItem: (
                             {g.rec && <span className="muted small"> · 🔁</span>}
                           </div>
                           <div className="muted small">
-                            {multi
+                            {multi && g.items[0].sub
+                              ? `${g.items.length} taksit · aylık ${money0(g.items[0].amount)}`
+                              : multi
                               ? `${g.items.length} kez${yearly && !g.rec ? ` · ort. ${money0(g.total / g.items.length)}` : g.rec ? ` · aylık ${money0(g.total / g.items.length)}` : ''}`
-                              : formatShortDate(g.items[0].date)}
+                              : `${formatShortDate(g.items[0].date)}${g.items[0].sub ? ` · ${g.items[0].sub}` : ''}`}
                           </div>
                         </span>
                         <span>{money0(g.total)}</span>
@@ -325,7 +380,10 @@ function CategoryList({ items, onItem, yearly }: { items: SpendItem[]; onItem: (
                       {expanded &&
                         g.items.map((it, i) => (
                           <button key={i} className="sub-row deep" onClick={() => onItem(it)}>
-                            <span className="muted grow">{formatShortDate(it.date)}</span>
+                            <span className="muted grow">
+                              {formatShortDate(it.date)}
+                              {it.sub ? ` · ${it.sub}` : ''}
+                            </span>
                             <span>{money(it.amount)}</span>
                           </button>
                         ))}
@@ -364,6 +422,7 @@ function RecurringView({ onEdit }: { onEdit: (r: Recurring) => void }) {
         <div>{r.name}</div>
         <div className="muted small">
           Her ayın {r.day}'i · {r.category ?? 'Diğer'}
+          {cardName(data, r.method) ? ` · 💳 ${cardName(data, r.method)}` : ''}
           {r.endMonth ? ` · bitiş: ${monthLabel(r.endMonth)}` : ''}
           {r.startMonth && r.startMonth > cur ? ` · başlangıç: ${monthLabel(r.startMonth)}` : ''}
         </div>
@@ -401,6 +460,225 @@ function RecurringView({ onEdit }: { onEdit: (r: Recurring) => void }) {
   )
 }
 
+// ---------- Kartlar ----------
+
+const cardName = (data: ReturnType<typeof getData>, id?: string) => (id ? data.cards.find((c) => c.id === id)?.name : undefined)
+
+function CardsView({
+  ym,
+  setYm,
+  onItem,
+  onExtra,
+}: {
+  ym: string
+  setYm: (m: string) => void
+  onItem: (it: SpendItem) => void
+  onExtra: (s: Statement) => void
+}) {
+  const data = useData()
+  const [open, setOpen] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Card | 'new' | null>(null)
+  const list = statementsDue(data, ym)
+  const total = sum(list.map((s) => ({ amount: s.total })))
+
+  return (
+    <>
+      <MonthNav ym={ym} setYm={setYm} />
+      {list.length === 0 ? (
+        <div className="empty">Kredi kartını kesim günüyle ekle. Sonra gider girerken kartı seçersin, ödeyeceğin tutar burada birikir.</div>
+      ) : (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <div className="muted small">{MONTHS[Number(ym.slice(5)) - 1]} ayında ödenecek kart borcu</div>
+          <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.02em' }}>{money0(total)}</div>
+        </div>
+      )}
+      <div className="list">
+        {list.map((s) => {
+          const isOpen = open === s.card.id
+          return (
+            <div key={s.card.id} className="card stmt">
+              <div className="row between">
+                <b>💳 {s.card.name}</b>
+                <button className="btn ghost small" aria-label={`${s.card.name} ayarları`} onClick={() => setEditing(s.card)}>
+                  Düzenle
+                </button>
+              </div>
+              <div className="muted small" style={{ marginBottom: 8 }}>
+                Kesim {formatShortDate(s.cut)} · son ödeme {formatShortDate(s.due)}
+              </div>
+              <div className="row between">
+                <span>Girdiğim harcamalar</span>
+                <span>{money(s.single)}</span>
+              </div>
+              <div className="row between">
+                <span>Taksitler</span>
+                <span>{money(s.installments)}</span>
+              </div>
+              <button className="row between ek" onClick={() => onExtra(s)}>
+                <span>Ek giderler ✎</span>
+                <span>{money(s.extra)}</span>
+              </button>
+              <div className="row between stmt-total">
+                <span>Ödenecek toplam</span>
+                <span>{money(s.total)}</span>
+              </div>
+              {s.items.length > 0 && (
+                <button className="btn ghost small" style={{ marginTop: 6, marginLeft: -8 }} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.card.id)}>
+                  {isOpen ? 'Kalemleri gizle' : `${s.items.length} kalemi göster`}
+                </button>
+              )}
+              {isOpen &&
+                s.items.map((it, i) => (
+                  <button key={i} className="sub-row" style={{ padding: '8px 0' }} onClick={() => onItem(it)}>
+                    <span className="grow">
+                      <div>
+                        {it.name}
+                        {it.kind === 'rec' && <span className="muted small"> · 🔁</span>}
+                      </div>
+                      <div className="muted small">
+                        {formatShortDate(it.date)}
+                        {it.sub ? ` · ${it.sub}` : ''}
+                      </div>
+                    </span>
+                    <span>{money(it.amount)}</span>
+                  </button>
+                ))}
+            </div>
+          )
+        })}
+      </div>
+      <button className="btn block" style={{ marginTop: 12 }} onClick={() => setEditing('new')}>
+        + Kart ekle
+      </button>
+      {editing && <CardSheet card={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+/** Ek gider: doğrudan gir ya da bankadaki ekstre toplamını yaz, aradaki fark hesaplansın */
+function ExtraSheet({ card, month, onClose }: { card: Card; month: string; onClose: () => void }) {
+  const data = useData()
+  const s = statement(data, card, month)
+  const base = s.single + s.installments
+  const [extra, setExtra] = useState(s.extra ? moneyInput(s.extra) : '')
+  const [total, setTotal] = useState(s.extra ? moneyInput(s.total) : '')
+  const val = extra.trim() ? parseMoney(extra) : 0
+  const link = (v: string, sign: 1 | -1) => {
+    const n = parseMoney(v)
+    return n === undefined ? '' : moneyInput(n + sign * base)
+  }
+  return (
+    <Sheet title={`${card.name} · ${monthLabel(month)} ekstresi`} onClose={onClose}>
+      <div className="stack">
+        <div className="row between">
+          <span className="muted">Uygulamaya girdiklerin</span>
+          <b>{money(base)}</b>
+        </div>
+        <label className="field">
+          Ek giderler (₺)
+          <input
+            inputMode="decimal"
+            value={extra}
+            placeholder="ör. 10.000"
+            onChange={(e) => {
+              setExtra(e.target.value)
+              setTotal(link(e.target.value, 1))
+            }}
+          />
+        </label>
+        <label className="field">
+          veya bankadaki ekstre toplamı (₺)
+          <input
+            inputMode="decimal"
+            value={total}
+            placeholder="ör. 80.000"
+            onChange={(e) => {
+              setTotal(e.target.value)
+              setExtra(link(e.target.value, -1))
+            }}
+          />
+        </label>
+        <div className="muted small">
+          {val !== undefined && val < 0
+            ? 'Ekstre, girdiklerinden düşük. Aynı gideri iki kez girmiş ya da yanlış karta yazmış olabilirsin.'
+            : 'Birini yazman yeterli, diğeri hesaplanır. Ek giderler yıllık toplamda “Ek giderler” kategorisinde görünür.'}
+        </div>
+        <button
+          className="btn primary block"
+          disabled={val === undefined}
+          onClick={() => {
+            const id = cardMonthId(card.id, month)
+            const old = data.cardMonths.find((c) => c.id === id)
+            upsert('cardMonths', { id, cardId: card.id, month, payment: old?.payment, other: val || undefined })
+            onClose()
+          }}
+        >
+          Kaydet
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+function CardSheet({ card, onClose }: { card?: Card; onClose: () => void }) {
+  const [name, setName] = useState(card?.name ?? '')
+  const [cut, setCut] = useState(card?.cutDay?.toString() ?? '')
+  const [due, setDue] = useState(card?.dueDay?.toString() ?? '')
+  const ok = (s: string) => /^\d{1,2}$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= 31
+  const valid = !!name.trim() && ok(cut) && (!due.trim() || ok(due))
+  return (
+    <Sheet title={card ? 'Kartı düzenle' : 'Yeni kart'} onClose={onClose}>
+      <div className="stack">
+        <label className="field">
+          Kart adı
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Bonus" />
+        </label>
+        <div className="row">
+          <label className="field grow">
+            Hesap kesim günü
+            <input inputMode="numeric" value={cut} onChange={(e) => setCut(e.target.value)} placeholder="ör. 3" />
+          </label>
+          <label className="field grow">
+            Son ödeme günü
+            <input inputMode="numeric" value={due} onChange={(e) => setDue(e.target.value)} placeholder="boşsa +10 gün" />
+          </label>
+        </div>
+        <div className="muted small">Kesim gününden sonraki harcamalar bir sonraki ekstreye yazılır.</div>
+        <button
+          className="btn primary block"
+          disabled={!valid}
+          onClick={() => {
+            upsert('cards', {
+              id: card?.id ?? newId('card-'),
+              name: name.trim(),
+              minPayRate: card?.minPayRate ?? 0.4,
+              cutDay: Number(cut),
+              dueDay: due.trim() ? Number(due) : undefined,
+              createdAt: card?.createdAt ?? Date.now(),
+            })
+            onClose()
+          }}
+        >
+          Kaydet
+        </button>
+        {card && (
+          <button
+            className="btn danger block"
+            onClick={() => {
+              if (confirm(`"${card.name}" silinsin mi? Harcamaların silinmez, sadece ekstresi görünmez.`)) {
+                remove('cards', card.id)
+                onClose()
+              }
+            }}
+          >
+            Kartı sil
+          </button>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
 // ---------- Ekle / düzenle ----------
 
 function ItemSheet({ editing, defaultDate, onClose }: { editing: NonNullable<Editing>; defaultDate: string; onClose: () => void }) {
@@ -417,6 +695,11 @@ function ItemSheet({ editing, defaultDate, onClose }: { editing: NonNullable<Edi
   const [day, setDay] = useState(String(rec?.day ?? Number(defaultDate.slice(8, 10))))
   const [startMonth, setStartMonth] = useState(rec?.startMonth ?? defaultDate.slice(0, 7))
   const [endMonth, setEndMonth] = useState(rec?.endMonth ?? '')
+  // Silinmiş bir karta bağlı eski gider düzenlenirken bağı kopmasın
+  const cards = data.cards.filter((c) => !c.deleted || c.id === existing?.method)
+  const [method, setMethod] = useState(existing?.method ?? 'nakit')
+  const [inst, setInst] = useState(exp?.installments ?? 1)
+  const card = cards.find((c) => c.id === method)
   const amt = parseMoney(amount)
   const d = parseInt(day, 10)
   const valid = !!name.trim() && !!amt && amt > 0 && (kind === 'exp' || (d >= 1 && d <= 31))
@@ -424,7 +707,7 @@ function ItemSheet({ editing, defaultDate, onClose }: { editing: NonNullable<Edi
   const save = () => {
     if (!valid) return
     if (kind === 'exp') {
-      upsert('expenses', { ...(exp ?? {}), id: exp?.id ?? newId('exp-'), name: name.trim(), amount: amt!, date, category })
+      upsert('expenses', { ...(exp ?? {}), id: exp?.id ?? newId('exp-'), name: name.trim(), amount: amt!, date, category, method: card?.id ?? 'nakit', installments: card && inst > 1 ? inst : undefined })
     } else {
       upsert('recurring', {
         id: rec?.id ?? newId('rec-'),
@@ -433,6 +716,7 @@ function ItemSheet({ editing, defaultDate, onClose }: { editing: NonNullable<Edi
         day: d,
         kind: 'gider',
         category,
+        method: card?.id,
         startMonth: startMonth || undefined,
         endMonth: endMonth || undefined,
         createdAt: rec?.createdAt ?? Date.now(),
@@ -490,6 +774,35 @@ function ItemSheet({ editing, defaultDate, onClose }: { editing: NonNullable<Edi
             ))}
           </div>
         </div>
+        <div className="field">
+          Nereden ödeniyor?
+          <div className="chips" style={{ flexWrap: 'wrap' }}>
+            <button className={`chip ${card ? '' : 'on'}`} onClick={() => setMethod('nakit')}>
+              Nakit / banka
+            </button>
+            {cards.map((c) => (
+              <button key={c.id} className={`chip ${card?.id === c.id ? 'on' : ''}`} onClick={() => setMethod(c.id)}>
+                💳 {c.name}
+              </button>
+            ))}
+          </div>
+          {cards.length === 0 && <span className="small">Kredi kartını Kartlar bölümünden ekleyebilirsin.</span>}
+        </div>
+        {kind === 'exp' && card && (
+          <label className="field">
+            Taksit
+            <select value={inst} onChange={(e) => setInst(Number(e.target.value))}>
+              {[...new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24, 36, inst])].map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? 'Tek çekim' : `${n} taksit${amt ? ` (aylık ${money(amt / n)})` : ''}`}
+                </option>
+              ))}
+            </select>
+            <span className="small">
+              {inst > 1 ? 'İlk ödeme' : 'Ödeme'}: {monthLabel(payMonth(card, date))}
+            </span>
+          </label>
+        )}
         {kind === 'rec' && (
           <>
             <div className="row">
