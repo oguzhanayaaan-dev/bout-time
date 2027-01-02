@@ -2,7 +2,7 @@ import { live } from './store'
 import type { AppData } from './types'
 
 // Harcamalar: tek seferlik giderler + her ay tekrarlayan giderler (kira, abonelik...).
-// Gelir, kart ve bakiye takibi yok; eski kayıtlar veride durur ama kullanılmaz.
+// Kredi kartları ayrı tutulur (cards.ts) ve buraya etki etmez. Gelir ve bakiye takibi yok.
 
 export const FIN_SETTINGS_ID = 'fin-settings'
 export const DEFAULT_CATEGORIES = ['Market', 'Yeme-içme', 'Fatura', 'Kira', 'Ulaşım', 'Sağlık', 'Giyim', 'Eğitim', 'Eğlence', 'Abonelik', 'Teknoloji', 'Diğer']

@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Splash } from './components/Splash'
 import { Books } from './pages/Books'
+import { Cards } from './pages/Cards'
 import { Expenses } from './pages/Expenses'
 import { Journal } from './pages/Journal'
 import { Settings } from './pages/Settings'
 import { Today } from './pages/Today'
 
-export type Tab = 'today' | 'finance' | 'books' | 'journal' | 'settings'
+export type Tab = 'today' | 'finance' | 'cards' | 'books' | 'journal' | 'settings'
 
 // Ayarlar ve Günlük menüde yok; Bugün sayfasından açılır.
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'today', label: 'Bugün', icon: '☀️' },
   { key: 'finance', label: 'Harcamalar', icon: '💸' },
+  { key: 'cards', label: 'Kartlar', icon: '💳' },
   { key: 'books', label: 'Kitaplar', icon: '📚' },
 ]
 const ALL_TABS: Tab[] = [...TABS.map((t) => t.key), 'journal', 'settings']
@@ -38,9 +40,10 @@ export function App() {
 
   return (
     <>
-      <main className="app" key={tab}>
+      <main className={`app${tab === 'cards' ? ' wide' : ''}`} key={tab}>
         {tab === 'today' && <Today go={go} />}
         {tab === 'finance' && <Expenses />}
+        {tab === 'cards' && <Cards />}
         {tab === 'books' && <Books />}
         {tab === 'journal' && <Journal go={go} />}
         {tab === 'settings' && <Settings go={go} />}
