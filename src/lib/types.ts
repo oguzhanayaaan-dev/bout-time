@@ -117,7 +117,6 @@ export interface Recurring extends BaseRecord {
   day: number // ayın kaçında
   kind: 'gider' | 'gelir'
   category?: string // giderler için
-  method?: PayMethod // hep aynı karttan çekiliyorsa kartın id'si
   startMonth?: string // YYYY-MM, bu aydan itibaren
   endMonth?: string // YYYY-MM, bu aya kadar (dahil)
   createdAt: number
