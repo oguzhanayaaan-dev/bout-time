@@ -3,24 +3,20 @@ import { Splash } from './components/Splash'
 import { Books } from './pages/Books'
 import { Cards } from './pages/Cards'
 import { Expenses } from './pages/Expenses'
-import { Journal } from './pages/Journal'
 import { Settings } from './pages/Settings'
-import { Today } from './pages/Today'
 
-export type Tab = 'today' | 'finance' | 'cards' | 'books' | 'journal' | 'settings'
+export type Tab = 'finance' | 'cards' | 'books' | 'settings'
 
-// Ayarlar ve Günlük menüde yok; Bugün sayfasından açılır.
 const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: 'today', label: 'Bugün', icon: '☀️' },
   { key: 'finance', label: 'Harcamalar', icon: '💸' },
   { key: 'cards', label: 'Kartlar', icon: '💳' },
   { key: 'books', label: 'Kitaplar', icon: '📚' },
+  { key: 'settings', label: 'Ayarlar', icon: '⚙️' },
 ]
-const ALL_TABS: Tab[] = [...TABS.map((t) => t.key), 'journal', 'settings']
 
 const fromHash = (): Tab => {
   const h = location.hash.slice(1) as Tab
-  return ALL_TABS.includes(h) ? h : 'today'
+  return TABS.some((t) => t.key === h) ? h : 'finance'
 }
 
 export function App() {
@@ -41,17 +37,15 @@ export function App() {
   return (
     <>
       <main className={`app${tab === 'cards' ? ' wide' : ''}`} key={tab}>
-        {tab === 'today' && <Today go={go} />}
         {tab === 'finance' && <Expenses />}
         {tab === 'cards' && <Cards />}
         {tab === 'books' && <Books />}
-        {tab === 'journal' && <Journal go={go} />}
-        {tab === 'settings' && <Settings go={go} />}
+        {tab === 'settings' && <Settings />}
       </main>
       <nav className="nav">
         <div className="nav-inner">
           {TABS.map((t) => (
-            <button key={t.key} className={tab === t.key || (t.key === 'today' && (tab === 'journal' || tab === 'settings')) ? 'on' : ''} onClick={() => go(t.key)}>
+            <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => go(t.key)}>
               <span className="ico" aria-hidden>
                 {t.icon}
               </span>

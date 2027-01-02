@@ -1,6 +1,6 @@
 # 'Bout Time
 
-Kişisel kullanım için iPhone'a ana ekrandan kurulan bir PWA: spor/çalışma takibi, kitap notları ve (ileride) haber ile SAP ajanı.
+Kişisel kullanım için iPhone'a ana ekrandan kurulan bir PWA: harcamalar, kredi kartı takibi ve kitaplar. Veriler private bir GitHub reposunda senkronlanır.
 
 ## Geliştirme
 
@@ -18,9 +18,3 @@ npm run icons    # public/icon.svg'den uygulama ikonlarını üretir
   Her kayıt `id` + `updatedAt` taşır; silinenler `deleted: true` ile işaretlenir. Birleştirmede her kayıt için daha yeni olan kazanır.
 - **Token:** Fine-grained, yalnızca veri reposuna erişimli, `Contents: Read and write`. Sadece cihazda saklanır, senkronize edilmez.
 
-## Yol haritası
-
-1. ✅ Faz 1: PWA iskeleti, Tracker (kayıt, program, aktiviteler), Kitap notları, GitHub senkronu
-2. Faz 2: Web push hatırlatmaları (GitHub Actions, saatlik)
-3. Faz 3: Türkiye haber akışı ve günlük özet
-4. Faz 4: SAP ajanı

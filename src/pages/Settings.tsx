@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react'
 import { canonical, getData, importData } from '../lib/store'
 import { saveConfig, syncNow, useSyncStatus, type SyncConfig } from '../lib/sync'
-import type { Tab } from '../App'
 
-export function Settings({ go }: { go: (t: Tab) => void }) {
+export function Settings() {
   const sync = useSyncStatus()
   const [form, setForm] = useState<SyncConfig>(
     sync.config ?? { owner: '', repo: 'bout-time-data', token: '', branch: 'main', path: 'data/app.json' },
@@ -34,9 +33,6 @@ export function Settings({ go }: { go: (t: Tab) => void }) {
 
   return (
     <>
-      <button className="btn ghost" style={{ marginLeft: -8 }} onClick={() => go('today')}>
-        ‹ Bugün
-      </button>
       <h1>Ayarlar</h1>
 
       <h2>GitHub senkronizasyonu</h2>
